@@ -3,6 +3,7 @@ import { area, validatePolygon, signedArea } from "../shared/geometry.js";
 import { usable } from "./solver.js";
 import { triangulateFewest, triangulateAccurate, trisValid, diagonals, flip, innerEdges } from "../shared/triangulate.js";
 import { sansha, cmText, cm2ToM2Text } from "../shared/sansha.js";
+import { coordAreaTable, mmText, mm2Text } from "../shared/coordarea.js";
 
 /** 点IDの列から面積を求める。{area} または {code} */
 export function polygonArea(pts, ids) {
@@ -76,4 +77,21 @@ export function flipSansha(line, pts, a, b) {
   const ia = line.points.indexOf(a), ib = line.points.indexOf(b);
   const r = flip(s.ps, s.tris, ia, ib); if (r.code) return r;
   line.sanshaTris = r.tris; return { ok: true };
+}
+
+/** 閉じた図形の求積表の種類: "none"（載せない）・"sansha"（三斜）・"coord"（座標法） */
+export const areaMethodOf = (line) => (line.areaTable === "coord" ? "coord" : line.sansha ? "sansha" : "none");
+
+/**
+ * 座標法の求積表（SZ-0.7.0）。座標は図形の最初の点を原点にし、X＝図の上向き、Y＝図の右向き（測量の慣習の向き）。
+ * 面積は倍面積÷2 を 0.01㎡ 未満切り捨て（三斜と同じ）
+ */
+export function coordTableOf(doc, line, pts) {
+  const pa = polygonArea(pts, line.points); if (pa.code) return { code: pa.code };
+  const ps = line.points.map((id) => pts.get(id)), o = ps[0];
+  const lab = (id) => doc.steps.find((s) => s.id === id)?.label ?? "";
+  const t = coordAreaTable(ps.map((p) => ({ X: p.y - o.y, Y: p.x - o.x })), line.points.map(lab));
+  const half = Math.floor(t.double / 2 / 10000); // mm² → 0.01㎡ 単位（切り捨て）
+  return { ...t, areaText: `${Math.floor(half / 100)}.${String(half % 100).padStart(2, "0")}`, doubleText: mm2Text(t.double),
+    rowText: t.rows.map((r) => ({ name: r.name, X: mmText(r.X), Y: mmText(r.Y), dY: mmText(r.dY), prod: mm2Text(r.prod) })) };
 }

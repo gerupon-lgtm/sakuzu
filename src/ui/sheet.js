@@ -1,6 +1,6 @@
 // 図面（印刷用）のSVGを作る（F-013・F-029・F-030・F-032）
 import { usable } from "../model/solver.js";
-import { roomTable, roadGeometry, closedAreas, polygonArea, sanshaOf } from "../model/elements.js";
+import { roomTable, roadGeometry, closedAreas, polygonArea, sanshaOf, areaMethodOf, coordTableOf } from "../model/elements.js";
 import { rotate, readableDeg } from "../shared/rotate.js";
 import { paperSize, selectDrawingScale } from "../shared/print.js";
 import { formatLength, formatArea } from "../shared/round.js";
@@ -17,7 +17,8 @@ export function buildSheet(doc, pts) {
   const sh = doc.sheet, rot = sh.rotationDeg || 0, unit = sh.unit;
   const { w: W, h: H } = paperSize(sh.paper, sh.orientation);
   const sanshas = doc.lines.filter((l) => l.closed && l.sansha).map((l) => sanshaOf(l, pts)).filter((s) => !s.code);
-  const M = 10, TB = 16, rooms = roomTable(doc, pts), wrows = sh.showWitnessTable ? witnessRows(doc, pts) : [], TW = rooms.rows.length || wrows.length || sanshas.length ? 62 : 0, PAD = 8;
+  const coords = doc.lines.filter((l) => l.closed && areaMethodOf(l) === "coord").map((l) => coordTableOf(doc, l, pts)).filter((s) => !s.code);
+  const M = 10, TB = 16, rooms = roomTable(doc, pts), wrows = sh.showWitnessTable ? witnessRows(doc, pts) : [], TW = rooms.rows.length || wrows.length || sanshas.length || coords.length ? 62 : 0, PAD = 8;
   const AO = { id: "pr", lw: 0.25, fs: 3, sym: 1.2, arrow: 2.5, hatch: 1.5 };
   const area = { x: M + PAD, y: M + PAD, w: W - 2 * M - TW - 2 * PAD, h: H - 2 * M - TB - 2 * PAD };
   const R = (p) => rotate(p, rot);
@@ -99,6 +100,16 @@ export function buildSheet(doc, pts) {
       y += 5.5; tbl += `<line x1="${x0 + 2}" y1="${y - 3.8}" x2="${x0 + TW - 2}" y2="${y - 3.8}" stroke="#000" stroke-width="0.2"/><text x="${x0 + 3}" y="${y}" font-size="2.4">倍面積の合計</text><text x="${x0 + TW - 3}" y="${y}" font-size="2.4" text-anchor="end">${s.doubleText}</text>`;
       y += 4.5; tbl += `<text x="${x0 + 3}" y="${y}" font-size="2.6" font-weight="700">面積</text><text x="${x0 + TW - 3}" y="${y}" font-size="2.6" font-weight="700" text-anchor="end">${s.areaText}㎡</text>`;
       y += 10;
+    });
+    coords.forEach((c, ci) => { // 座標求積表（SZ-0.7.0）
+      const fs = 2.0, cx = [x0 + 2, x0 + 17, x0 + 29, x0 + 41, x0 + TW - 2];
+      tbl += `<text x="${x0 + 3}" y="${y}" font-size="3.2" font-weight="700">座標求積表${coords.length > 1 ? `（${ci + 1}）` : ""}</text>`;
+      y += 4.5; tbl += `<text x="${cx[0]}" y="${y}" font-size="${fs}">点</text><text x="${cx[1]}" y="${y}" font-size="${fs}" text-anchor="end">X</text><text x="${cx[2]}" y="${y}" font-size="${fs}" text-anchor="end">Y</text><text x="${cx[3]}" y="${y}" font-size="1.7" text-anchor="end">${c.dYLabel}</text><text x="${cx[4]}" y="${y}" font-size="${fs}" text-anchor="end">X×左</text>`;
+      for (const r of c.rowText) { y += 3.6; tbl += `<text x="${cx[0]}" y="${y}" font-size="${fs}">${escS(r.name)}</text><text x="${cx[1]}" y="${y}" font-size="${fs}" text-anchor="end">${r.X}</text><text x="${cx[2]}" y="${y}" font-size="${fs}" text-anchor="end">${r.Y}</text><text x="${cx[3]}" y="${y}" font-size="${fs}" text-anchor="end">${r.dY}</text><text x="${cx[4]}" y="${y}" font-size="${fs}" text-anchor="end">${r.prod}</text>`; }
+      y += 5; tbl += `<line x1="${x0 + 2}" y1="${y - 3.6}" x2="${x0 + TW - 2}" y2="${y - 3.6}" stroke="#000" stroke-width="0.2"/><text x="${x0 + 3}" y="${y}" font-size="2.4">倍面積</text><text x="${x0 + TW - 2}" y="${y}" font-size="2.4" text-anchor="end">${c.doubleText}</text>`;
+      y += 4.5; tbl += `<text x="${x0 + 3}" y="${y}" font-size="2.6" font-weight="700">面積</text><text x="${x0 + TW - 2}" y="${y}" font-size="2.6" font-weight="700" text-anchor="end">${c.areaText}㎡</text>`;
+      y += 3.6; tbl += `<text x="${x0 + 3}" y="${y}" font-size="1.8" fill="#444">座標は点${escS(c.rowText[0]?.name ?? "")}を原点、X＝図の上・Y＝図の右（m）</text>`;
+      y += 8;
     });
     if (wrows.length) {
       const lab = (id) => doc.steps.find((x) => x.id === id)?.label ?? "?";

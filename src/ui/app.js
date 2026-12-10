@@ -3,7 +3,7 @@ import { APP_VERSION } from "../version.js";
 import { createDrawing, SCHEMA_VERSION } from "../model/document.js";
 import { addPolar, addCircles, defaultRef, deletePoint, collectDependents, closeLineAt, addManualLine, addManualDim, addRoom, addRoad, addText, normalize, addBase, moveStep, addCross, addFoot } from "../model/edit.js";
 import { solve, misclosure, suspectEdges, usable } from "../model/solver.js";
-import { closedAreas, roomTable, roadGeometry, polygonArea, sanshaOf, flipSansha } from "../model/elements.js";
+import { closedAreas, roomTable, roadGeometry, polygonArea, sanshaOf, flipSansha, areaMethodOf, coordTableOf } from "../model/elements.js";
 import { createHistory } from "../model/history.js";
 import { formatLength, formatArea, roundHalfUp } from "../shared/round.js";
 import { dist } from "../shared/geometry.js";
@@ -243,7 +243,7 @@ function elemsHtml() {
       ss = `<div class="row" style="gap:4px"><span class="note">三斜の底辺</span><span class="seg"><button class="${md === "simple" ? "on" : ""}" data-act="sanshaMode" data-id="${l.id}" data-v="simple">長い辺を底辺</button><button class="${md === "accurate" ? "on" : ""}" data-act="sanshaMode" data-id="${l.id}" data-v="accurate">誤差が少ない底辺</button></span></div><div class="note">${md === "simple" ? "各三角形のいちばん長い辺（多くは対角線）を底辺にし、向かいの頂点から下ろした垂線を高さにします。" : "底辺と高さを cm に丸めた面積が、座標で求めた面積にいちばん近くなる辺を底辺にします（直角の三角形なら直角を挟む2辺）。"}三角形の数はできるだけ少なく分けます。</div>`;
       ss += s.code ? `<div class="note">三斜: ${esc(MSG[s.code]?.() ?? s.code)}</div>` : `<div class="note">三斜の面積 ${s.areaText}㎡（倍面積 ${s.doubleText}㎡。座標で求めた面積との差 ${roundHalfUp(s.diff, 4)}㎡）</div>`
         + (s.diags?.length ? `<div class="row" style="gap:4px"><span class="note">対角線の入れ替え</span>${s.diags.map((x) => `<button class="btn sm" data-act="sanshaFlip" data-id="${l.id}" data-a="${x.a}" data-b="${x.b}">${esc(labelOf(x.a))}–${esc(labelOf(x.b))}</button>`).join("")}${l.sanshaTris ? `<button class="btn sm" data-act="sanshaReset" data-id="${l.id}">最初の分け方に戻す</button>` : ""}</div>` : ""); }
-    return `<li>図形${i + 1}: ${a.area != null ? `${AREA_LABEL} ${formatArea(a.area)}㎡` : esc(MSG[a.code]?.() ?? a.code)} ${hatchBtn("line", a.lineId, l?.hatch)} <button class="btn sm ${l?.sansha ? "on" : ""}" data-act="sansha" data-id="${a.lineId}">三斜</button>${ss}</li>`; }).join("");
+    return `<li>図形${i + 1}: ${a.area != null ? `${AREA_LABEL} ${formatArea(a.area)}㎡` : esc(MSG[a.code]?.() ?? a.code)} ${hatchBtn("line", a.lineId, l?.hatch)}${areaTableSeg(l)}${ss}${areaMethodOf(l) === "coord" ? coordNote(l) : ""}</li>`; }).join("");
   const rt = roomTable(d, S.pts);
   const rooms = d.rooms.map((r, i) => `<li>${esc(r.name)} ${rt.rows[i].area != null ? formatArea(rt.rows[i].area) + "㎡" : "—"} ${hatchBtn("room", r.id, r.hatch)} <button class="btn sm" data-act="roomRename" data-id="${r.id}">名前</button> <button class="btn sm danger" data-act="roomDel" data-id="${r.id}">削除</button></li>`).join("");
   const roads = d.roads.map((r) => `<li>${esc(r.name || "道路")} 幅${formatLength(r.width, unit)} <button class="btn sm" data-act="roadFlip" data-id="${r.id}">向き⇄</button> <button class="btn sm" data-act="roadWidth" data-id="${r.id}">幅</button> <button class="btn sm danger" data-act="roadDel" data-id="${r.id}">削除</button></li>`).join("");
@@ -592,6 +592,13 @@ async function runImport() {
   render(); requestAnimationFrame(fit);
 }
 
+/** 求積表（なし・三斜・座標法）の切り替え */
+function areaTableSeg(l) {
+  const m = areaMethodOf(l);
+  return `<div class="row" style="gap:4px"><span class="note">求積表</span><span class="seg">${[["none", "載せない"], ["sansha", "三斜"], ["coord", "座標法"]].map(([v, t]) => `<button class="${m === v ? "on" : ""}" data-act="areaTable" data-id="${l.id}" data-v="${v}">${t}</button>`).join("")}</span></div>`;
+}
+function coordNote(l) { const t = coordTableOf(S.doc, l, S.pts); return t.code ? "" : `<div class="note">座標法の面積 ${t.areaText}㎡（倍面積 ${t.doubleText}㎡）。印刷に座標求積表を載せます（座標は最初の点を原点、X＝図の上、Y＝図の右）。</div>`; }
+
 // ---------- 操作 ----------
 $app.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-act]"); if (!t || t.tagName === "INPUT") return;
@@ -638,7 +645,8 @@ $app.addEventListener("click", async (e) => {
     case "tool": S.tool = t.dataset.tool || null; S.pick = []; S.pickXY = []; S.wDraft = null; S.moveSel = null; S.measure = null; S.msg = null; return render();
     case "witnessDone": { const w = S.wDraft; S.wDraft = null; if (!w || !w.targets.length) { S.msg = { cls: "err", text: "対象の点を1つ以上タップしてください" }; return render(); } return edit(() => setWitness(d, w.pointId, w.name, w.targets)); }
     case "witnessDel": return edit(() => { d.witnesses = d.witnesses.filter((w) => w.id !== id); });
-    case "sansha": return edit(() => { const l = d.lines.find((x) => x.id === id); l.sansha = !l.sansha; if (l.sansha) delete l.sanshaTris; }); // 入れ直すと自動の分け方から
+    case "areaTable": return edit(() => { const l = d.lines.find((x) => x.id === id), v = t.dataset.v; // 三斜を入れ直すと自動の分け方から
+      l.sansha = v === "sansha"; if (v === "coord") l.areaTable = "coord"; else delete l.areaTable; if (v === "sansha") delete l.sanshaTris; });
     case "sanshaMode": return edit(() => { const l = d.lines.find((x) => x.id === id); l.sanshaMode = t.dataset.v; delete l.sanshaTris; }); // モードを変えたら、そのモードの自動の分け方から
     case "sanshaReset": return edit(() => { delete d.lines.find((x) => x.id === id).sanshaTris; });
     case "sanshaFlip": { const l = d.lines.find((x) => x.id === id), before = snap(); const r = flipSansha(l, S.pts, t.dataset.a, t.dataset.b);

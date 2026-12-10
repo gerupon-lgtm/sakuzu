@@ -163,3 +163,19 @@ test("三斜の線: 内側の角が対角線の上に乗る分け方（三角形
   assert.deepEqual(e, ["1-3", "1-5", "3-5"].filter((k) => t.some((x) => x.includes(+k[0]) && x.includes(+k[2]))).sort());
   assert.ok(e.includes("1-5")); // 頂点3を通る線
 });
+
+// SZ-0.7.0 座標法の求積表
+import { coordTableOf, areaMethodOf } from "../src/model/elements.js";
+import { coordAreaTable, mm2Text } from "../src/shared/coordarea.js";
+test("座標法: L字で倍面積110・面積55.00。向きが逆でも正の倍面積。印刷に座標求積表が載り、三斜の線は出ない", () => {
+  const d = createDrawing("t"); d.steps = [];
+  const ids = [[0, 8], [5, 8], [5, 6], [8, 6], [8, 1], [5, 1], [5, 0], [0, 0]].map(([x, y], i) => { const s = addBase(d, x, y); s.label = `P${i + 1}`; return s.id; });
+  const l = addManualLine(d, ids, true); const P = solve(d);
+  assert.equal(areaMethodOf(l), "none");
+  l.areaTable = "coord"; assert.equal(areaMethodOf(l), "coord");
+  const c = coordTableOf(d, l, P);
+  assert.equal(c.doubleText, "110.000000"); assert.equal(c.areaText, "55.00");
+  assert.equal(c.rows.reduce((s, r) => s + r.prod, 0), c.double); // 表の数字だけで検算できる
+  assert.equal(mm2Text(coordAreaTable([{ X: 0, Y: 0 }, { X: 0, Y: 2 }, { X: 3, Y: 2 }]).double), "6.000000");
+  const svg = buildSheet(d, P).svg; assert.match(svg, /座標求積表/); assert.match(svg, /55\.00㎡/); assert.doesNotMatch(svg, /三斜求積表/);
+});
