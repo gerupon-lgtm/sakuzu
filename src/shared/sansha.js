@@ -10,15 +10,26 @@ export function cm2ToM2Text(c) { const s = String(c).padStart(5, "0"); return `$
 export const cmText = (c) => `${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")}`;
 
 /**
+ * 三角形の底辺に使う辺を選ぶ。mode "longest": いちばん長い辺。"accurate": 底辺・高さを cm に丸めた倍面積が、
+ * 本当の倍面積にいちばん近くなる辺（同じなら長い辺）。返す err は丸めによる倍面積の差（cm²、絶対値）
+ */
+export function chooseBase(P, mode = "longest") {
+  const A = polyArea(P);
+  const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => { const len = Math.hypot(P[b].x - P[a].x, P[b].y - P[a].y), h = len > 0 ? 2 * A / len : 0; return { a, b, len, h, err: Math.abs(toCm(len) * toCm(h) - 2 * A * 10000) }; });
+  const longest = edges.reduce((m, x) => (x.len > m.len + 1e-12 ? x : m));
+  if (mode !== "accurate") return longest;
+  return edges.reduce((m, x) => (x.err < m.err - 1e-6 || (Math.abs(x.err - m.err) <= 1e-6 && x.len > m.len + 1e-12) ? x : m));
+}
+
+/**
  * @param {{x,y}[]} pts 実座標（m）
  * @param {[number,number,number][]} tris
  * @returns {{rows:{no,tri,base:[number,number],apex:number,bCm,hCm,double,foot:{x,y}}[], T:number, coordArea:number, diff:number}}
  */
-export function sansha(pts, tris) {
+export function sansha(pts, tris, { base = "longest" } = {}) {
   const rows = tris.map((t, i) => {
     const P = t.map((k) => pts[k]);
-    const edges = [[0, 1], [1, 2], [2, 0]].map(([a, b]) => ({ a, b, len: Math.hypot(P[b].x - P[a].x, P[b].y - P[a].y) }));
-    const e = edges.reduce((m, x) => (x.len > m.len + 1e-12 ? x : m));
+    const e = chooseBase(P, base);
     const apexLocal = 3 - e.a - e.b;
     const A = polyArea(P), b = e.len, h = b > 0 ? 2 * A / b : 0;
     const bCm = toCm(b), hCm = toCm(h);

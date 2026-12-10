@@ -13,7 +13,7 @@
 | name | string | 図面の名前（一覧に表示する） |
 | updatedAt | string | 更新日時。UTCのISO 8601 |
 | steps | Step[] | 手順の列（順番が計算の順番） |
-| lines | {id, points: 点ID[], closed, closure?: {stepId, choice: "keep"\|"pending"}, sansha?: boolean, sanshaTris?: [i,i,i][]}[] | 線と閉合。sansha は三斜の入り切り、sanshaTris は分け方（点の並びの番号。F-028） |
+| lines | {id, points: 点ID[], closed, closure?: {stepId, choice: "keep"\|"pending"}, sansha?: boolean, sanshaMode?: "simple"\|"accurate", sanshaTris?: [i,i,i][]}[] | 線と閉合。sansha は三斜の入り切り、sanshaMode はモード（なければ simple）、sanshaTris は分け方（点の並びの番号。F-028） |
 | rooms | {id, name, points: 点ID[]}[] | 部屋 |
 | roads | {id, edge: [点ID, 点ID], width, name, flip}[] | 道路 |
 | dims | {id, a, b, offset, auto, stepId?}[] | 寸法 |

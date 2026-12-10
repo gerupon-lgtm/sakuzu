@@ -1,7 +1,7 @@
 // 部屋・道路・閉じた図形の面積（SZ-L06、F-032）
 import { area, validatePolygon, signedArea } from "../shared/geometry.js";
 import { usable } from "./solver.js";
-import { triangulateFewest, trisValid, diagonals, flip } from "../shared/triangulate.js";
+import { triangulateFewest, triangulateAccurate, trisValid, diagonals, flip } from "../shared/triangulate.js";
 import { sansha, cmText, cm2ToM2Text } from "../shared/sansha.js";
 
 /** 点IDの列から面積を求める。{area} または {code} */
@@ -61,10 +61,10 @@ export function closedAreas(doc, pts) {
  */
 export function sanshaOf(line, pts) {
   const pa = polygonArea(pts, line.points); if (pa.code) return { code: pa.code };
-  const ps = line.points.map((id) => pts.get(id));
-  let tris = line.sanshaTris && trisValid(ps, line.sanshaTris) ? line.sanshaTris : triangulateFewest(ps);
+  const ps = line.points.map((id) => pts.get(id)), accurate = line.sanshaMode === "accurate"; // 三斜のモード: simple（既定）・accurate
+  let tris = line.sanshaTris && trisValid(ps, line.sanshaTris) ? line.sanshaTris : accurate ? triangulateAccurate(ps) : triangulateFewest(ps);
   if (!tris) return { code: "POLY_SELF_INTERSECT" };
-  const r = sansha(ps, tris);
+  const r = sansha(ps, tris, { base: accurate ? "accurate" : "longest" });
   const half = Math.floor(r.T / 2 / 100); // cm² → 0.01㎡ 単位（切り捨て）
   return { ...r, tris, diags: diagonals(tris, ps.length).map((d) => ({ a: line.points[d.a], b: line.points[d.b], ia: d.a, ib: d.b })),
     areaText: `${Math.floor(half / 100)}.${String(half % 100).padStart(2, "0")}`, doubleText: cm2ToM2Text(r.T), ps,

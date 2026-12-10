@@ -134,3 +134,23 @@ test("三斜: 長方形2つのL字（内側の角から延びる線上に頂点�
   // 時計回りでも同じ
   assert.equal(triangulateFewest([...pts].reverse()).length, 4);
 });
+
+// SZ-0.6.4 三斜のモード
+import { triangulateAccurate } from "../src/shared/triangulate.js";
+import { chooseBase } from "../src/shared/sansha.js";
+
+test("三斜のモード: 「誤差が少ない」はL字で直角の辺を底辺にして 55.00㎡ ちょうど。斜めの図形でも差がシンプル以下", () => {
+  const mk = (shape, mode) => { const d = createDrawing("t"); d.steps = []; const ids = shape.map(([x, y]) => addBase(d, x, y).id);
+    const l = addManualLine(d, ids, true); l.sansha = true; l.sanshaMode = mode; return { l, P: solve(d) }; };
+  const L = [[0, 8], [5, 8], [5, 6], [8, 6], [8, 1], [5, 1], [5, 0], [0, 0]];
+  const a = mk(L, "accurate"), s = sanshaOf(a.l, a.P);
+  assert.equal(s.areaText, "55.00"); assert.equal(s.rows.length, 4);
+  assert.deepEqual(s.rowText.map((r) => `${r.b}x${r.h}`).sort(), ["5.00x3.00", "5.00x3.00", "8.00x5.00", "8.00x5.00"]);
+  for (const x of s.diags) assert.deepEqual(flipSansha(structuredClone(a.l), a.P, x.a, x.b), { ok: true }); // 対角線の入れ替えもできる
+  const Q = [[0, 0], [12.345, 0.21], [13.1, 7.77], [6.2, 9.9], [-0.4, 6.03]];
+  const q1 = mk(Q, "simple"), q2 = mk(Q, "accurate");
+  assert.ok(Math.abs(sanshaOf(q2.l, q2.P).diff) <= Math.abs(sanshaOf(q1.l, q1.P).diff) + 1e-9);
+  assert.equal(triangulateAccurate(L.map(([x, y]) => ({ x, y }))).length, 4);
+  const tri = [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 0, y: 8 }];
+  assert.ok(chooseBase(tri, "accurate").err <= chooseBase(tri, "longest").err);
+});

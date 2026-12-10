@@ -1,6 +1,7 @@
 // 三斜求積の共通部品（F-028）。ざっくり地積（gerupon-lgtm/zakkuri）ZC-0.3.0 の src/core/triangulate.js を移したもの。サクズ側を正典とし、直すときはざっくり地積にも反映する（C-05b）
 // L-05 三角形への分割と対角線の入れ替え。DOMに触らない純粋な計算
 import { signedArea, area } from "./geometry.js";
+import { chooseBase } from "./sansha.js";
 
 const triCross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 const angleAt = (p, a, b) => { const v1 = { x: a.x - p.x, y: a.y - p.y }, v2 = { x: b.x - p.x, y: b.y - p.y }; const c = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y) || 1); return Math.acos(Math.max(-1, Math.min(1, c))); };
@@ -49,7 +50,7 @@ export function triangulate(pts) {
 }
 
 /**
- * 三角形の数がいちばん少ない分け方（SZ-0.6.3）。
+ * 三角形の数がいちばん少ない分け方（SZ-0.6.3。三斜の「シンプル」）。
  * 外周の辺の上に一直線に並ぶ頂点（例: L字の内側の角から延びる線上の点）を、三角形の辺の途中に置くことを許す。
  * 一直線の3点でできる面積0の三角形は数えず、結果からも除く。数が同じなら、最小の角がいちばん大きい分け方を選ぶ。
  * 例: 2つの長方形を合わせたL字 → 長方形ごとに対角線1本ずつ（三角形4つ）。
@@ -57,6 +58,20 @@ export function triangulate(pts) {
  * @returns {[number,number,number][]} 頂点番号の組（多角形と同じ向き）
  */
 export function triangulateFewest(pts) {
+  return triangulateBest(pts, (x, y) => x.c < y.c || (x.c === y.c && x.m > y.m + 1e-12));
+}
+
+/**
+ * 三斜の誤差がいちばん少ない分け方（SZ-0.6.4。三斜の「誤差が少ない」）。
+ * 各三角形の底辺は chooseBase の "accurate" で選ぶとして、丸めによる倍面積の差（cm²）の合計が最小の分け方。
+ * 差がほぼ同じ（0.5cm² 以内）なら三角形の少ない方、さらに同じなら最小の角が大きい方。
+ */
+export function triangulateAccurate(pts) {
+  return triangulateBest(pts, (x, y) => x.e < y.e - 0.5 || (Math.abs(x.e - y.e) <= 0.5 && (x.c < y.c || (x.c === y.c && x.m > y.m + 1e-12))), true);
+}
+
+/** 区間ごとの動的計画法で、better がいちばん良いとする分け方を探す。e は三角形ごとの丸めの差（withErr のときだけ計算） */
+function triangulateBest(pts, better, withErr = false) {
   const n = pts.length; if (n < 3) return null;
   if (n > 120) return triangulate(pts);
   const sgn = Math.sign(signedArea(pts)) || 1;
@@ -65,10 +80,9 @@ export function triangulateFewest(pts) {
   const eps = 1e-12 * scale * scale;
   const valid = chordTable(P, eps);
   const degenerate = (a, b, c) => { const L = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y), Math.hypot(a.x - c.x, a.y - c.y)); return Math.abs(triCross(a, b, c)) <= 1e-9 * L * L; };
-  // best[i][j]: 頂点 i..j と弦 j-i で囲む部分の最良の分け方 { c: 三角形の数, m: 最小の角, k: 分ける頂点 }
+  // best[i][j]: 頂点 i..j と弦 j-i で囲む部分の最良の分け方 { c: 三角形の数, m: 最小の角, e: 丸めの差の合計, k: 分ける頂点 }
   const best = [...Array(n)].map(() => Array(n).fill(null));
-  for (let i = 0; i + 1 < n; i++) best[i][i + 1] = { c: 0, m: Infinity, k: -1 };
-  const better = (x, y) => !y || x.c < y.c || (x.c === y.c && x.m > y.m + 1e-12);
+  for (let i = 0; i + 1 < n; i++) best[i][i + 1] = { c: 0, m: Infinity, e: 0, k: -1 };
   for (let len = 2; len < n; len++) for (let i = 0; i + len < n; i++) {
     const j = i + len; if (!valid[i][j]) continue;
     let b = null;
@@ -77,8 +91,8 @@ export function triangulateFewest(pts) {
       const a = P[i], m = P[k], c = P[j];
       if (triCross(a, m, c) < -eps) continue; // 向きが逆（外側の三角形）
       const deg = degenerate(a, m, c);
-      const cand = { c: L.c + R.c + (deg ? 0 : 1), m: Math.min(L.m, R.m, deg ? Infinity : minAngle(a, m, c)), k };
-      if (better(cand, b)) b = cand;
+      const cand = { c: L.c + R.c + (deg ? 0 : 1), m: Math.min(L.m, R.m, deg ? Infinity : minAngle(a, m, c)), e: L.e + R.e + (deg || !withErr ? 0 : chooseBase([pts[i], pts[k], pts[j]], "accurate").err), k };
+      if (!b || better(cand, b)) b = cand;
     }
     best[i][j] = b;
   }
