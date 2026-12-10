@@ -154,3 +154,12 @@ test("三斜のモード: 「誤差が少ない」はL字で直角の辺を底�
   const tri = [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 0, y: 8 }];
   assert.ok(chooseBase(tri, "accurate").err <= chooseBase(tri, "longest").err);
 });
+
+test("三斜の線: 内側の角が対角線の上に乗る分け方（三角形3つ）でも、その線を描く", async () => {
+  const { innerEdges } = await import("../src/shared/triangulate.js");
+  const pts = [[200, 240], [1200, 240], [1200, 990], [700, 990], [700, 1740], [200, 1740]].map(([x, y]) => ({ x, y }));
+  const t = triangulateFewest(pts); assert.equal(t.length, 3);
+  const e = innerEdges(pts, t).map((d) => `${d.a}-${d.b}`).sort();
+  assert.deepEqual(e, ["1-3", "1-5", "3-5"].filter((k) => t.some((x) => x.includes(+k[0]) && x.includes(+k[2]))).sort());
+  assert.ok(e.includes("1-5")); // 頂点3を通る線
+});

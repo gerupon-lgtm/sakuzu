@@ -36,7 +36,7 @@ export function toDxf(doc, pts, { den = 100, computedSuffix = "（計算値）",
   if (doc.sheet.showArea) for (const ca of closedAreas(doc, pts)) if (ca.centroid) { const lo = doc.lines.find((x) => x.id === ca.lineId)?.areaOffset; w.text(L.area, { x: ca.centroid.x + (lo?.dx || 0), y: ca.centroid.y + (lo?.dy || 0) - th * 2 }, th, `${areaLabel} ${formatArea(ca.area)}㎡`); }
   // 三斜（F-028）
   for (const l of doc.lines) if (l.closed && l.sansha) { const s = sanshaOf(l, pts); if (s.code) continue;
-    for (const d of s.diags) w.line(L.sansha, s.ps[d.ia], s.ps[d.ib]);
+    for (const d of s.inner) w.line(L.sansha, s.ps[d.ia], s.ps[d.ib]);
     for (const r of s.rows) { w.line(L.sansha, s.ps[r.apex], r.foot); const c = r.tri.map((i) => s.ps[i]).reduce((m, p) => ({ x: m.x + p.x / 3, y: m.y + p.y / 3 }), { x: 0, y: 0 }); w.text(L.sansha, c, th, `(${r.no})`); } }
   // 文字
   for (const t of doc.texts) { const h = th * ((t.size || 3) / 2.5); if (t.vertical) vtext(L.text, t, t.text, h); else w.text(L.text, t, h, t.text); }

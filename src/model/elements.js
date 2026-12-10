@@ -1,7 +1,7 @@
 // 部屋・道路・閉じた図形の面積（SZ-L06、F-032）
 import { area, validatePolygon, signedArea } from "../shared/geometry.js";
 import { usable } from "./solver.js";
-import { triangulateFewest, triangulateAccurate, trisValid, diagonals, flip } from "../shared/triangulate.js";
+import { triangulateFewest, triangulateAccurate, trisValid, diagonals, flip, innerEdges } from "../shared/triangulate.js";
 import { sansha, cmText, cm2ToM2Text } from "../shared/sansha.js";
 
 /** 点IDの列から面積を求める。{area} または {code} */
@@ -66,7 +66,7 @@ export function sanshaOf(line, pts) {
   if (!tris) return { code: "POLY_SELF_INTERSECT" };
   const r = sansha(ps, tris, { base: accurate ? "accurate" : "longest" });
   const half = Math.floor(r.T / 2 / 100); // cm² → 0.01㎡ 単位（切り捨て）
-  return { ...r, tris, diags: diagonals(tris, ps.length).map((d) => ({ a: line.points[d.a], b: line.points[d.b], ia: d.a, ib: d.b })),
+  return { ...r, tris, inner: innerEdges(ps, tris).map((d) => ({ ia: d.a, ib: d.b })), diags: diagonals(tris, ps.length).map((d) => ({ a: line.points[d.a], b: line.points[d.b], ia: d.a, ib: d.b })),
     areaText: `${Math.floor(half / 100)}.${String(half % 100).padStart(2, "0")}`, doubleText: cm2ToM2Text(r.T), ps,
     rowText: r.rows.map((x) => ({ no: x.no, b: cmText(x.bCm), h: cmText(x.hCm), dbl: cm2ToM2Text(x.double) })) };
 }

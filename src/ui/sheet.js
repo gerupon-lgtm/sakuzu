@@ -135,7 +135,7 @@ export function northSvg(x, y, angleDeg, s) {
 /** 三斜の線（対角線・高さ）と三角形の番号。T は座標を描く位置に変える関数（画面と印刷で共通） */
 export function sanshaOverlay(s, T, o) {
   let g = "";
-  for (const d of s.diags) { const a = T(s.ps[d.ia]), b = T(s.ps[d.ib]); g += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${o.color}" stroke-width="${o.lw}"/>`; }
+  for (const d of s.inner) { const a = T(s.ps[d.ia]), b = T(s.ps[d.ib]); g += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${o.color}" stroke-width="${o.lw}"/>`; }
   for (const r of s.rows) {
     const a = T(s.ps[r.apex]), f = T(r.foot), b0 = T(s.ps[r.base[0]]), b1 = T(s.ps[r.base[1]]);
     g += `<line x1="${a.x}" y1="${a.y}" x2="${f.x}" y2="${f.y}" stroke="${o.color}" stroke-width="${o.lw}" stroke-dasharray="${o.dash}"/>`;

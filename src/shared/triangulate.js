@@ -130,6 +130,22 @@ function chordTable(P, eps) {
 
 const diagKey = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 
+/**
+ * 図に描く三斜の線（三角形の辺のうち、外周の上にないもの。重複は1本）。
+ * diagonals と違い、途中に頂点が乗る線（例: 対角線の上に内側の角がある）も描ける。入れ替えには diagonals を使う
+ */
+export function innerEdges(pts, tris) {
+  const n = pts.length, seen = new Set(), out = [];
+  const scale = Math.max(...pts.map((p) => Math.abs(p.x)), ...pts.map((p) => Math.abs(p.y)), 1), tol = 1e-9 * scale;
+  const onBoundary = (p) => { for (let e = 0; e < n; e++) { const a = pts[e], b = pts[(e + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (!L) continue;
+    const d = Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / L, t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (L * L);
+    if (d <= tol * 10 && t >= -1e-12 && t <= 1 + 1e-12) return true; } return false; };
+  for (const t of tris) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], K = diagKey(a, b); if (seen.has(K)) continue; seen.add(K);
+    // 中点がちょうど頂点に重なることがあるため、3か所で調べ、1か所でも外周の上になければ描く
+    if ([0.31, 0.5, 0.73].some((f) => !onBoundary({ x: pts[a].x + f * (pts[b].x - pts[a].x), y: pts[a].y + f * (pts[b].y - pts[a].y) }))) out.push({ a: Math.min(a, b), b: Math.max(a, b) }); }
+  return out;
+}
+
 /** 2つの三角形が共有している対角線（外周の辺は除く） */
 export function diagonals(tris, n) {
   const seen = new Map(), out = [];

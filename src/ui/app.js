@@ -769,3 +769,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:" && !document.
 function updateBar() { return S.updateReady ? `<div class="msg noprint" style="margin:6px 12px">新しい版があります。<button class="btn sm" data-act="reload">更新する</button></div>` : ""; }
 
 (async () => { const p = await store.getPrefs(); if (p && p.tolCm != null) S.prefs = { ...S.prefs, ...p }; openList(); })();
+
+// 数値の入力欄は、選んだら中身を全選択する（2026-12-11 発案者の指示。打ち直しやすくするため）。もう一度タップすると途中を直せる
+{ const isNum = (t) => t instanceof HTMLInputElement && t.id !== "dateText" && (t.type === "number" || t.inputMode === "decimal" || t.inputMode === "numeric");
+  let armed = null;
+  document.addEventListener("focusin", (e) => { const t = e.target; if (!isNum(t)) return; armed = t; t.select(); setTimeout(() => { if (document.activeElement === t) t.select(); }, 50); });
+  document.addEventListener("mouseup", (e) => { if (armed && e.target === armed) { e.preventDefault(); armed = null; } }); // クリックで選択が外れないように（パソコン）
+  document.addEventListener("focusout", () => { armed = null; }); }
