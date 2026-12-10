@@ -114,3 +114,23 @@ test("記号: すべての種類が置け、形が大きさの範囲に収まる
   const dx = parseDxf(toDxf(d, pts)); assert.ok(dx.layers.includes("SZ_SYMBOL"));
   assert.equal(addSymbol(d, "nothing", { x: 0, y: 0 }), null);
 });
+
+// SZ-0.6.3 三斜: 三角形の数がいちばん少ない分け方
+import { triangulateFewest, trisValid } from "../src/shared/triangulate.js";
+
+test("三斜: 長方形2つのL字（内側の角から延びる線上に頂点がある）は、長方形ごとに対角線1本の4つの三角形になる", () => {
+  const pts = [[0, 8], [5, 8], [5, 6], [8, 6], [8, 1], [5, 1], [5, 0], [0, 0]].map(([x, y]) => ({ x, y }));
+  const t = triangulateFewest(pts);
+  assert.equal(t.length, 4);
+  assert.deepEqual(t.map((x) => [...x].sort((a, b) => a - b).join("-")).sort(), ["0-1-7", "1-6-7", "2-3-5", "3-4-5"]);
+  assert.ok(trisValid(pts, t));
+  const d = createDrawing("t"); d.steps = [];
+  const ids = pts.map((p) => addBase(d, p.x, p.y).id);
+  const l = addManualLine(d, ids, true); const P = solve(d);
+  const s = sanshaOf(l, P); assert.equal(s.rows.length, 4); assert.ok(Math.abs(s.diff) <= s.tolerance);
+  for (const x of s.diags) assert.deepEqual(flipSansha(structuredClone(l), P, x.a, x.b), { ok: true }); // どちらの長方形も対角線を入れ替えられる
+  // 一直線の点がない図形は、これまでと同じ数（頂点数−2）
+  assert.equal(triangulateFewest([[0, 0], [20, 0], [20, 10], [10, 10], [10, 30], [0, 30]].map(([x, y]) => ({ x, y }))).length, 4);
+  // 時計回りでも同じ
+  assert.equal(triangulateFewest([...pts].reverse()).length, 4);
+});

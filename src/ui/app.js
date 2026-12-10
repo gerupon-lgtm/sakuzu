@@ -241,7 +241,7 @@ function elemsHtml() {
     let ss = "";
     if (l.sansha) { const s = sanshaOf(l, S.pts);
       ss = s.code ? `<div class="note">三斜: ${esc(MSG[s.code]?.() ?? s.code)}</div>` : `<div class="note">三斜の面積 ${s.areaText}㎡（倍面積 ${s.doubleText}㎡。座標で求めた面積との差 ${roundHalfUp(s.diff, 4)}㎡）</div>`
-        + (s.diags?.length ? `<div class="row" style="gap:4px"><span class="note">対角線の入れ替え</span>${s.diags.map((x) => `<button class="btn sm" data-act="sanshaFlip" data-id="${l.id}" data-a="${x.a}" data-b="${x.b}">${esc(labelOf(x.a))}–${esc(labelOf(x.b))}</button>`).join("")}</div>` : ""); }
+        + (s.diags?.length ? `<div class="row" style="gap:4px"><span class="note">対角線の入れ替え</span>${s.diags.map((x) => `<button class="btn sm" data-act="sanshaFlip" data-id="${l.id}" data-a="${x.a}" data-b="${x.b}">${esc(labelOf(x.a))}–${esc(labelOf(x.b))}</button>`).join("")}${l.sanshaTris ? `<button class="btn sm" data-act="sanshaReset" data-id="${l.id}">最初の分け方に戻す</button>` : ""}</div>` : ""); }
     return `<li>図形${i + 1}: ${a.area != null ? `${AREA_LABEL} ${formatArea(a.area)}㎡` : esc(MSG[a.code]?.() ?? a.code)} ${hatchBtn("line", a.lineId, l?.hatch)} <button class="btn sm ${l?.sansha ? "on" : ""}" data-act="sansha" data-id="${a.lineId}">三斜</button>${ss}</li>`; }).join("");
   const rt = roomTable(d, S.pts);
   const rooms = d.rooms.map((r, i) => `<li>${esc(r.name)} ${rt.rows[i].area != null ? formatArea(rt.rows[i].area) + "㎡" : "—"} ${hatchBtn("room", r.id, r.hatch)} <button class="btn sm" data-act="roomRename" data-id="${r.id}">名前</button> <button class="btn sm danger" data-act="roomDel" data-id="${r.id}">削除</button></li>`).join("");
@@ -637,7 +637,8 @@ $app.addEventListener("click", async (e) => {
     case "tool": S.tool = t.dataset.tool || null; S.pick = []; S.pickXY = []; S.wDraft = null; S.moveSel = null; S.measure = null; S.msg = null; return render();
     case "witnessDone": { const w = S.wDraft; S.wDraft = null; if (!w || !w.targets.length) { S.msg = { cls: "err", text: "対象の点を1つ以上タップしてください" }; return render(); } return edit(() => setWitness(d, w.pointId, w.name, w.targets)); }
     case "witnessDel": return edit(() => { d.witnesses = d.witnesses.filter((w) => w.id !== id); });
-    case "sansha": return edit(() => { const l = d.lines.find((x) => x.id === id); l.sansha = !l.sansha; });
+    case "sansha": return edit(() => { const l = d.lines.find((x) => x.id === id); l.sansha = !l.sansha; if (l.sansha) delete l.sanshaTris; }); // 入れ直すと自動の分け方から
+    case "sanshaReset": return edit(() => { delete d.lines.find((x) => x.id === id).sanshaTris; });
     case "sanshaFlip": { const l = d.lines.find((x) => x.id === id), before = snap(); const r = flipSansha(l, S.pts, t.dataset.a, t.dataset.b);
       if (r.code) { S.msg = { cls: "err", text: r.code === "FLIP_NOT_CONVEX" ? "この対角線は入れ替えられません（へこんだ四角形になるため）" : "入れ替えられません" }; return render(); }
       touch(true, before); S.msg = null; return render(); }
