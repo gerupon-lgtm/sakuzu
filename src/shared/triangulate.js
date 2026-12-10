@@ -65,11 +65,12 @@ export function triangulateFewest(pts) {
 
 /**
  * 三斜の誤差がいちばん少ない分け方（SZ-0.6.4。三斜の「誤差が少ない」）。
- * 各三角形の底辺は chooseBase の "accurate" で選ぶとして、丸めによる倍面積の差（cm²）の合計が最小の分け方。
- * 差がほぼ同じ（0.5cm² 以内）なら三角形の少ない方、さらに同じなら最小の角が大きい方。
+ * まず三角形の数がいちばん少ない分け方に絞り（SZ-0.6.8〜。数を増やしてまで誤差を減らさない）、その中で、
+ * 各三角形の底辺を chooseBase の "accurate" で選んだときの丸めによる倍面積の差（cm²）の合計が最小のもの。
+ * 差がほぼ同じ（0.5cm² 以内）なら最小の角が大きい方。
  */
 export function triangulateAccurate(pts) {
-  return triangulateBest(pts, (x, y) => x.e < y.e - 0.5 || (Math.abs(x.e - y.e) <= 0.5 && (x.c < y.c || (x.c === y.c && x.m > y.m + 1e-12))), true);
+  return triangulateBest(pts, (x, y) => x.c < y.c || (x.c === y.c && (x.e < y.e - 0.5 || (Math.abs(x.e - y.e) <= 0.5 && x.m > y.m + 1e-12))), true);
 }
 
 /** 区間ごとの動的計画法で、better がいちばん良いとする分け方を探す。e は三角形ごとの丸めの差（withErr のときだけ計算） */

@@ -1,5 +1,5 @@
 // サクズの Service Worker（オフラインで全機能を動かす。F-017）
-const VERSION = "SZ-0.6.7"; // src/version.js と同じ値にする（scripts/check-version.mjs で確認）
+const VERSION = "SZ-0.6.8"; // src/version.js と同じ値にする（scripts/check-version.mjs で確認）
 const CACHE = `sakuzu-${VERSION}`;
 const FILES = [
   "./", "index.html", "manifest.webmanifest",
