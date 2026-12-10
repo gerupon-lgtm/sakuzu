@@ -3,6 +3,8 @@
 import { signedArea, area } from "./geometry.js";
 import { chooseBase } from "./sansha.js";
 
+// 一直線とみなす許容（線の長さに対する、はみ出しの割合）。手でなぞって調整した座標の、計算の端数（1e-7m程度）を吸収する
+export const COLLINEAR_TOL = 1e-5;
 const triCross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 const angleAt = (p, a, b) => { const v1 = { x: a.x - p.x, y: a.y - p.y }, v2 = { x: b.x - p.x, y: b.y - p.y }; const c = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y) || 1); return Math.acos(Math.max(-1, Math.min(1, c))); };
 const minAngle = (a, b, c) => Math.min(angleAt(a, b, c), angleAt(b, c, a), angleAt(c, a, b));
@@ -79,7 +81,7 @@ function triangulateBest(pts, better, withErr = false) {
   const scale = Math.max(...pts.map((p) => Math.abs(p.x)), ...pts.map((p) => Math.abs(p.y)), 1);
   const eps = 1e-12 * scale * scale;
   const valid = chordTable(P, eps);
-  const degenerate = (a, b, c) => { const L = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y), Math.hypot(a.x - c.x, a.y - c.y)); return Math.abs(triCross(a, b, c)) <= 1e-9 * L * L; };
+  const degenerate = (a, b, c) => { const L = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y), Math.hypot(a.x - c.x, a.y - c.y)); return Math.abs(triCross(a, b, c)) <= COLLINEAR_TOL * L * L; };
   // best[i][j]: 頂点 i..j と弦 j-i で囲む部分の最良の分け方 { c: 三角形の数, m: 最小の角, e: 丸めの差の合計, k: 分ける頂点 }
   const best = [...Array(n)].map(() => Array(n).fill(null));
   for (let i = 0; i + 1 < n; i++) best[i][i + 1] = { c: 0, m: Infinity, e: 0, k: -1 };
@@ -89,8 +91,8 @@ function triangulateBest(pts, better, withErr = false) {
     for (let k = i + 1; k < j; k++) {
       const L = best[i][k], R = best[k][j]; if (!L || !R) continue;
       const a = P[i], m = P[k], c = P[j];
-      if (triCross(a, m, c) < -eps) continue; // 向きが逆（外側の三角形）
-      const deg = degenerate(a, m, c);
+      const deg = degenerate(a, m, c); // 一直線（許容つき）なら向きは問わない
+      if (!deg && triCross(a, m, c) < -eps) continue; // 向きが逆（外側の三角形）
       const cand = { c: L.c + R.c + (deg ? 0 : 1), m: Math.min(L.m, R.m, deg ? Infinity : minAngle(a, m, c)), e: L.e + R.e + (deg || !withErr ? 0 : chooseBase([pts[i], pts[k], pts[j]], "accurate").err), k };
       if (!b || better(cand, b)) b = cand;
     }
@@ -106,13 +108,14 @@ function triangulateBest(pts, better, withErr = false) {
 /** 弦 i-j が多角形の内側（外周の上を含む）を通るか。外周の辺と交差せず、頂点の間の各区間の中点が内側か外周上 */
 function chordTable(P, eps) {
   const n = P.length, V = [...Array(n)].map(() => Array(n).fill(false));
-  const onSeg = (p, a, b) => Math.abs(triCross(a, b, p)) <= eps * 10 && Math.min(a.x, b.x) - 1e-12 <= p.x && p.x <= Math.max(a.x, b.x) + 1e-12 && Math.min(a.y, b.y) - 1e-12 <= p.y && p.y <= Math.max(a.y, b.y) + 1e-12;
+  const L2 = (a, b) => (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
+  const onSeg = (p, a, b) => Math.abs(triCross(a, b, p)) <= Math.max(eps * 10, COLLINEAR_TOL * L2(a, b)) && Math.min(a.x, b.x) - 1e-12 <= p.x && p.x <= Math.max(a.x, b.x) + 1e-12 && Math.min(a.y, b.y) - 1e-12 <= p.y && p.y <= Math.max(a.y, b.y) + 1e-12;
   const inside = (p) => { // 外周の上も内側として扱う
     for (let e = 0; e < n; e++) if (onSeg(p, P[e], P[(e + 1) % n])) return true;
     let w = false; for (let e = 0, f = n - 1; e < n; f = e++) { const a = P[e], b = P[f]; if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) w = !w; }
     return w;
   };
-  const proper = (a, b, c, d) => { const d1 = triCross(a, b, c), d2 = triCross(a, b, d), d3 = triCross(c, d, a), d4 = triCross(c, d, b); return ((d1 > eps && d2 < -eps) || (d1 < -eps && d2 > eps)) && ((d3 > eps && d4 < -eps) || (d3 < -eps && d4 > eps)); };
+  const proper = (a, b, c, d) => { const d1 = triCross(a, b, c), d2 = triCross(a, b, d), d3 = triCross(c, d, a), d4 = triCross(c, d, b), e1 = Math.max(eps, COLLINEAR_TOL * L2(a, b)), e2 = Math.max(eps, COLLINEAR_TOL * L2(c, d)); return ((d1 > e1 && d2 < -e1) || (d1 < -e1 && d2 > e1)) && ((d3 > e2 && d4 < -e2) || (d3 < -e2 && d4 > e2)); };
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
     if (j === i + 1 || (i === 0 && j === n - 1)) { V[i][j] = V[j][i] = true; continue; }
     const a = P[i], b = P[j], L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2; if (L2 <= 0) continue;
@@ -139,7 +142,7 @@ export function innerEdges(pts, tris) {
   const scale = Math.max(...pts.map((p) => Math.abs(p.x)), ...pts.map((p) => Math.abs(p.y)), 1), tol = 1e-9 * scale;
   const onBoundary = (p) => { for (let e = 0; e < n; e++) { const a = pts[e], b = pts[(e + 1) % n], L = Math.hypot(b.x - a.x, b.y - a.y); if (!L) continue;
     const d = Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / L, t = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (L * L);
-    if (d <= tol * 10 && t >= -1e-12 && t <= 1 + 1e-12) return true; } return false; };
+    if (d <= Math.max(tol * 10, COLLINEAR_TOL * L) && t >= -1e-9 && t <= 1 + 1e-9) return true; } return false; };
   for (const t of tris) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], K = diagKey(a, b); if (seen.has(K)) continue; seen.add(K);
     // 中点がちょうど頂点に重なることがあるため、3か所で調べ、1か所でも外周の上になければ描く
     if ([0.31, 0.5, 0.73].some((f) => !onBoundary({ x: pts[a].x + f * (pts[b].x - pts[a].x), y: pts[a].y + f * (pts[b].y - pts[a].y) }))) out.push({ a: Math.min(a, b), b: Math.max(a, b) }); }
@@ -182,5 +185,6 @@ export function trisValid(pts, tris) {
   let sum = 0;
   for (const t of tris) { const sa = signedArea(t.map((i) => pts[i])); if (Math.sign(sa) !== sgn && Math.abs(sa) > 1e-9) return false; sum += Math.abs(sa); }
   const A = area(pts);
-  return Math.abs(sum - A) <= 1e-9 * Math.max(1, A);
+  const Lmax = Math.max(...pts.map((p, i) => Math.hypot(pts[(i + 1) % n].x - p.x, pts[(i + 1) % n].y - p.y)));
+  return Math.abs(sum - A) <= Math.max(1e-9 * Math.max(1, A), COLLINEAR_TOL * Lmax * Lmax * n); // 一直線とみなした細い三角形を除いた分
 }
